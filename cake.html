@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Q弹蛋糕工坊 - 每天都好饿的🍐生日快乐</title>
+    <style>
+        :root {
+            --blue-grid: #e3f2fd;
+            --white: #ffffff;
+            --btn-color: #5da9e9;
+            --btn-next: #81c784;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--white);
+            background-image: 
+                linear-gradient(45deg, var(--blue-grid) 25%, transparent 25%), 
+                linear-gradient(-45deg, var(--blue-grid) 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, var(--blue-grid) 75%), 
+                linear-gradient(-45deg, transparent 75%, var(--blue-grid) 75%);
+            background-size: 60px 60px;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; margin: 0; overflow: hidden;
+        }
+
+        #game-container {
+            width: 900px; height: 500px;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 40px; border: 8px solid #fff;
+            display: flex; padding: 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+            position: relative;
+        }
+
+        .left-panel, .right-panel { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; }
+        .left-panel { border-right: 2px dashed #bbdefb; padding-right: 20px; }
+        .step { display: none; width: 100%; height: 100%; }
+        .step.active { display: flex; }
+
+        .btn {
+            background: var(--btn-color); color: white; border: none; padding: 15px 40px;
+            border-radius: 50px; font-size: 18px; font-weight: bold; cursor: pointer;
+            box-shadow: 0 6px 0 #3b82c4; transition: all 0.2s; margin-top: 15px;
+        }
+        .btn:active { transform: translateY(3px); box-shadow: 0 3px 0 #3b82c4; }
+        .next-btn { background: var(--btn-next); box-shadow: 0 6px 0 #5da461; display: none; }
+
+        /* --- 第一步样式 --- */
+        #oven-outer {
+            width: 380px; height: 280px; background: #546e7a;
+            border-radius: 25px; border: 12px solid #37474f;
+            display: flex; justify-content: center; align-items: center;
+            transition: all 0.5s ease; position: relative;
+        }
+        #oven-window { 
+            width: 90%; height: 80%; background: #263238; 
+            border-radius: 10px; display: flex; align-items: center; justify-content: center; 
+            overflow: hidden; 
+        }
+        .oven-glow { background: rgba(255, 214, 0, 0.2) !important; box-shadow: inset 0 0 60px #ffd600; }
+        .dough-img { width: 160px; height: auto; transition: transform 5s ease-in-out; }
+        
+        @keyframes fadeOut { from { opacity: 1; transform: scale(1); } to { opacity: 0; transform: scale(0.5); } }
+        @keyframes popOut {
+            0% { transform: scale(1) translateY(0); }
+            50% { transform: scale(1.5) translateY(-120px) rotate(5deg); }
+            100% { transform: scale(1.3) translateY(0) rotate(0); }
+        }
+        .popped { animation: popOut 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        #progress-wrap { width: 300px; height: 12px; background: #eceff1; border-radius: 6px; overflow: hidden; opacity: 0; margin: 10px 0; }
+        #progress-bar { width: 0%; height: 100%; background: var(--btn-color); transition: width 5s linear; }
+
+        /* --- 第二步样式 --- */
+        .ingredient-shelf { display: flex; gap: 20px; margin: 20px 0; padding: 10px; background: rgba(255,255,255,0.5); border-radius: 20px; }
+        .ingredient { font-size: 60px; cursor: grab; transition: transform 0.2s; filter: drop-shadow(2px 4px 6px rgba(0,0,0,0.1)); }
+        #mixing-area { position: relative; width: 450px; height: 400px; display: flex; align-items: center; justify-content: flex-start; }
+        #bowl-outer { width: 300px; height: 300px; background: #fff; border-radius: 50%; border: 15px solid #eceff1; box-shadow: inset 0 10px 30px rgba(0,0,0,0.05); overflow: hidden; }
+        #cream-surface { width: 100%; height: 100%; background: #fff; transition: background 0.5s; }
+        #real-whisk { position: absolute; right: 10px; bottom: 50px; cursor: grab; transform: rotate(25deg); transition: transform 0.3s; z-index: 100; }
+        #real-whisk.picked { cursor: grabbing; transform: rotate(0deg) scale(1.1); pointer-events: none; }
+        #pick-hint { position: absolute; top: -25px; width: 100%; text-align: center; font-size: 14px; color: #90a4ae; animation: bounce 1s infinite; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+        .progress-container { width: 250px; height: 15px; background: #eee; border-radius: 8px; overflow: hidden; margin: 10px 0; }
+        #mix-bar { width: 0%; height: 100%; background: #81c784; transition: width 0.1s; }
+
+        /* --- 第三/四步样式 --- */
+        .cake-stage { width: 320px; height: 320px; background: rgba(241, 248, 255, 0.5); border: 3px dashed #bbdefb; border-radius: 30px; position: relative; display: flex; align-items: center; justify-content: center; }
+        .cake-img { width: 220px; height: auto; position: absolute; z-index: 1; pointer-events: none; }
+        #drawing-canvas { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); cursor: none; z-index: 10; border-radius: 50%; }
+        #piping-bag { position: absolute; width: 80px; height: 80px; pointer-events: none; z-index: 100; display: none; transform: translate(-50%, -100%); }
+        
+        .decor-shelf { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 15px; max-width: 300px; }
+        .decor-item { 
+            font-size: 24px; cursor: grab; transition: transform 0.2s; 
+            display: flex; align-items: center; justify-content: center;
+            min-width: 35px; min-height: 35px; background: #fff; border-radius: 8px;
+        }
+        .yellow-num { color: #FFD600; font-weight: 900; font-family: 'Arial Black', sans-serif; }
+        .placed-decor { position: absolute; font-size: 24px; cursor: move; z-index: 20; user-select: none; }
+        #trash-can { position: absolute; bottom: 15px; right: 15px; width: 55px; height: 55px; background: #ffccbc; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 25px; border: 3px solid #ff8a65; z-index: 30; }
+
+        /* 庆祝特效 Canvas */
+        #confetti-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 999; }
+        
+        /* 生日弹窗 */
+        #birthday-modal {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) scale(0.5);
+            background: white; padding: 40px; border-radius: 30px; border: 10px solid #ffeb3b;
+            text-align: center; box-shadow: 0 10px 50px rgba(0,0,0,0.3);
+            display: none; z-index: 1000; opacity: 0; transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #birthday-modal.show { display: block; opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        #birthday-modal h1 { color: #ff5722; margin-bottom: 20px; font-size: 32px; }
+    </style>
+</head>
+<body>
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <div id="birthday-modal">
+        <h1>🎂 制作完成！以后请做多多的蓝莓蛋糕！！！</h1>
+        <p style="font-size: 24px; font-weight: bold; color: #4caf50;">祝每天都好饿的🍐生日快乐~</p>
+        <button class="btn" onclick="location.reload()">再做一个作品</button>
+    </div>
+
+    <div id="game-container">
+        <div id="step1" class="step active">
+            <div class="left-panel">
+                <h2>🥧 第一步：烘烤时刻</h2>
+                <p id="status-1">准备好见证奇迹吗？</p>
+                <div id="progress-wrap"><div id="progress-bar"></div></div>
+                <button class="btn" id="bake-start" onclick="runBaking()">开始烘烤</button>
+                <button class="btn next-btn" id="next-1" onclick="nextStep()">去调配奶油</button>
+            </div>
+            <div class="right-panel" id="oven-zone">
+                <div id="oven-outer">
+                    <div id="oven-window">
+                        <img src="raw_cake.png" id="main-dough" class="dough-img" alt="面团">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="step2" class="step">
+            <div class="left-panel">
+                <h2>🥣 第二步：调配奶油</h2>
+                <p id="status-2">1. 拖入食材 2. 拿起蛋抽搅拌</p>
+                <div class="ingredient-shelf">
+                    <div class="ingredient" draggable="true" ondragstart="drag(event)" data-color="#FFB7C5">🍓</div>
+                    <div class="ingredient" draggable="true" ondragstart="drag(event)" data-color="#C1E1C1">🌿</div>
+                    <div class="ingredient" draggable="true" ondragstart="drag(event)" data-color="#B2CEFE">🫐</div>
+                    <div class="ingredient" draggable="true" ondragstart="drag(event)" data-color="#F3E5AB">🍋</div>
+                </div>
+                <div class="progress-container"><div id="mix-bar"></div></div>
+                <p>混合均匀度: <span id="mix-progress">0</span>%</p>
+                <button class="btn next-btn" id="next-2" onclick="nextStep()">奶油调好了！</button>
+            </div>
+            <div class="right-panel">
+                <div id="mixing-area" onmousemove="handleWhiskMove(event)">
+                    <div id="bowl-outer" ondragover="event.preventDefault()" ondrop="dropIngredient(event)">
+                        <div id="cream-surface"></div>
+                    </div>
+                    <div id="real-whisk" onmousedown="pickUpWhisk(event)">
+                        <div id="pick-hint">按住拿起</div>
+                        <svg width="70" height="140" viewBox="0 0 60 120">
+                            <rect x="25" y="0" width="10" height="40" rx="5" fill="#78909c" />
+                            <path d="M30 40 C10 40, 5 110, 30 115 C55 110, 50 40, 30 40 Z" fill="none" stroke="#546e7a" stroke-width="3"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="step3" class="step">
+            <div class="left-panel">
+                <h2>🧁 第三步：创意裱花</h2>
+                <button class="btn" onclick="clearCanvas()">重画</button>
+                <button class="btn next-btn" style="display:block; background:var(--btn-next);" onclick="goToFinalStep()">去装饰</button>
+            </div>
+            <div class="right-panel">
+                <div class="cake-stage" id="cake-container-3">
+                    <img src="cooked_cake.png" id="cake-img-3" class="cake-img">
+                    <canvas id="drawing-canvas" width="220" height="220"></canvas>
+                    <div id="piping-bag">
+                        <svg viewBox="0 0 100 100" width="80" height="80">
+                            <path d="M15 10 L50 100 L85 10 Z" fill="#f5f5f5" stroke="#ddd" stroke-width="2"/>
+                            <path d="M42 80 L50 100 L58 80 Z" id="piping-tip" fill="#fff" />
+                        </svg>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="step4" class="step">
+            <div class="left-panel">
+                <h2>🍓 第四步：完美装饰</h2>
+                <div class="decor-shelf">
+                    <div class="decor-item yellow-num" draggable="true" ondragstart="dragDecor(event)">2</div>
+                    <div class="decor-item yellow-num" draggable="true" ondragstart="dragDecor(event)">3</div>
+                    <div class="decor-item" draggable="true" ondragstart="dragDecor(event)">🐱</div>
+                    <div class="decor-item" draggable="true" ondragstart="dragDecor(event)">🐶</div>
+                    <div class="decor-item" draggable="true" ondragstart="dragDecor(event)">🫐</div>
+                    <div class="decor-item" draggable="true" ondragstart="dragDecor(event)">🍒</div>
+                    <div class="decor-item" draggable="true" ondragstart="dragDecor(event)">🍓</div>
+                    <div class="decor-item" draggable="true" ondragstart="dragDecor(event)">🌿</div>
+                    <div class="decor-item" draggable="true" ondragstart="dragDecor(event)">🍃</div>
+                    <div class="decor-item" draggable="true" ondragstart="dragDecor(event)">🕯️</div>
+                </div>
+                <button class="btn" style="background: var(--btn-next);" onclick="celebrate()">完成制作！</button>
+            </div>
+            <div class="right-panel">
+                <div class="cake-stage" id="cake-container-4" ondragover="event.preventDefault()" ondrop="dropDecor(event)">
+                    <div id="trash-can">🗑️</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentStep = 1, mixVal = 0, isHoldingWhisk = false, colorToMix = "#ffffff", isDrawing = false, canvas, ctx, activeDecor = null;
+
+        function nextStep() {
+            document.getElementById(`step${currentStep}`).classList.remove('active');
+            currentStep++;
+            document.getElementById(`step${currentStep}`).classList.add('active');
+            if (currentStep === 3) setTimeout(initCanvas, 100);
+        }
+
+        /* 第一步逻辑：模拟烘烤 */
+        function runBaking() {
+            const btn = document.getElementById('bake-start');
+            const dough = document.getElementById('main-dough');
+            const bar = document.getElementById('progress-bar');
+            const wrap = document.getElementById('progress-wrap');
+            const windowBox = document.getElementById('oven-window');
+            const oven = document.getElementById('oven-outer');
+            
+            btn.style.display = 'none'; 
+            wrap.style.opacity = '1';
+            windowBox.classList.add('oven-glow');
+            
+            setTimeout(() => { bar.style.width = '100%'; }, 50);
+            dough.style.transform = "scale(1.6)"; 
+            
+            setTimeout(() => {
+                dough.src = "cooked_cake.png"; 
+                oven.style.animation = "fadeOut 0.6s forwards";
+                setTimeout(() => {
+                    oven.style.display = "none"; 
+                    dough.classList.add('popped'); 
+                    document.getElementById('oven-zone').appendChild(dough); 
+                    document.getElementById('next-1').style.display = 'block';
+                }, 600);
+            }, 5000);
+        }
+
+        /* 第二步逻辑：颜色混合与搅拌 */
+        function drag(ev) { ev.dataTransfer.setData("color", ev.target.getAttribute('data-color')); }
+        
+        function dropIngredient(ev) {
+            ev.preventDefault();
+            colorToMix = ev.dataTransfer.getData("color");
+            document.getElementById('cream-surface').style.background = `radial-gradient(circle, ${colorToMix} 30%, #ffffff 70%)`;
+        }
+
+        function pickUpWhisk() { 
+            isHoldingWhisk = true; 
+            document.getElementById('real-whisk').classList.add('picked'); 
+            document.getElementById('pick-hint').style.display = 'none'; 
+            document.body.style.cursor = 'none'; 
+        }
+
+        function handleWhiskMove(e) {
+            if (!isHoldingWhisk) return;
+            const whisk = document.getElementById('real-whisk');
+            const area = document.getElementById('mixing-area').getBoundingClientRect();
+            
+            whisk.style.left = (e.clientX - area.left - 30) + 'px';
+            whisk.style.top = (e.clientY - area.top - 60) + 'px';
+            
+            if (mixVal < 100) {
+                mixVal += 0.5; 
+                document.getElementById('mix-progress').innerText = Math.floor(mixVal);
+                document.getElementById('mix-bar').style.width = mixVal + "%";
+                if (mixVal > 50) document.getElementById('cream-surface').style.background = colorToMix;
+                if (mixVal >= 100) document.getElementById('next-2').style.display = 'block';
+            }
+        }
+
+        /* 第三步逻辑：Canvas 绘画（裱花） */
+        function initCanvas() {
+            canvas = document.getElementById('drawing-canvas');
+            ctx = canvas.getContext('2d');
+            ctx.strokeStyle = colorToMix; 
+            ctx.lineWidth = 12; 
+            ctx.lineCap = 'round';
+            
+            document.getElementById('piping-tip').setAttribute('fill', colorToMix);
+            const stage = document.getElementById('cake-container-3'), bag = document.getElementById('piping-bag');
+            
+            stage.onmouseenter = () => bag.style.display = 'block';
+            stage.onmouseleave = () => { bag.style.display = 'none'; isDrawing = false; };
+            
+            stage.onmousemove = (e) => {
+                const rect = canvas.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
+                bag.style.left = (e.clientX - stage.getBoundingClientRect().left) + 'px';
+                bag.style.top = (e.clientY - stage.getBoundingClientRect().top) + 'px';
+                if (isDrawing) { ctx.lineTo(x, y); ctx.stroke(); }
+            };
+            stage.onmousedown = (e) => { 
+                isDrawing = true; 
+                ctx.beginPath(); 
+                ctx.moveTo(e.clientX - canvas.getBoundingClientRect().left, e.clientY - canvas.getBoundingClientRect().top); 
+            };
+        }
+
+        function clearCanvas() { ctx.clearRect(0, 0, canvas.width, canvas.height); }
+
+        /* 第四步逻辑：装饰拖拽 */
+        function goToFinalStep() {
+            const newStage = document.getElementById('cake-container-4'), trash = document.getElementById('trash-can');
+            newStage.innerHTML = ''; 
+            newStage.appendChild(trash);
+            
+            const cakeImg = document.getElementById('cake-img-3').cloneNode(); 
+            newStage.appendChild(cakeImg);
+            
+            const finalCanvas = document.createElement('canvas');
+            finalCanvas.width = 220; finalCanvas.height = 220;
+            finalCanvas.style.position = 'absolute'; 
+            finalCanvas.style.zIndex = '10'; 
+            finalCanvas.style.pointerEvents = 'none';
+            finalCanvas.getContext('2d').drawImage(canvas, 0, 0);
+            
+            newStage.appendChild(finalCanvas);
+            document.getElementById('step3').classList.remove('active');
+            document.getElementById('step4').classList.add('active');
+            currentStep = 4;
+        }
+
+        function dragDecor(ev) { 
+            ev.dataTransfer.setData("text", ev.target.innerText);
+            ev.dataTransfer.setData("isYellow", ev.target.classList.contains('yellow-num'));
+        }
+
+        function dropDecor(ev) {
+            ev.preventDefault();
+            const content = ev.dataTransfer.getData("text");
+            const isYellow = ev.dataTransfer.getData("isYellow") === "true";
+            const rect = ev.currentTarget.getBoundingClientRect();
+            createDecor(content, ev.clientX - rect.left, ev.clientY - rect.top, isYellow);
+        }
+
+        function createDecor(content, x, y, isYellow) {
+            const decor = document.createElement('div');
+            decor.className = 'placed-decor'; 
+            if(isYellow) decor.classList.add('yellow-num');
+            decor.innerText = content;
+            decor.style.left = (x - 12) + 'px'; 
+            decor.style.top = (y - 12) + 'px';
+            
+            decor.onmousedown = (e) => { activeDecor = decor; e.stopPropagation(); };
+            
+            document.getElementById('cake-container-4').onmousemove = (e) => {
+                if (!activeDecor) return;
+                const rect = document.getElementById('cake-container-4').getBoundingClientRect();
+                activeDecor.style.left = (e.clientX - rect.left - 12) + 'px'; 
+                activeDecor.style.top = (e.clientY - rect.top - 12) + 'px';
+            };
+            document.getElementById('cake-container-4').appendChild(decor);
+        }
+
+        /* --- 庆祝效果逻辑：五彩纸屑 --- */
+        function celebrate() {
+            document.getElementById('birthday-modal').classList.add('show');
+            initConfetti();
+        }
+
+        function initConfetti() {
+            const canvasC = document.getElementById('confetti-canvas');
+            const ctxC = canvasC.getContext('2d');
+            canvasC.width = window.innerWidth;
+            canvasC.height = window.innerHeight;
+            let particles = [];
+            for (let i = 0; i < 150; i++) {
+                particles.push({
+                    x: Math.random() * canvasC.width,
+                    y: Math.random() * canvasC.height - canvasC.height,
+                    size: Math.random() * 8 + 4,
+                    color: `hsl(${Math.random() * 360}, 70%, 60%)`,
+                    speed: Math.random() * 5 + 2,
+                    angle: Math.random() * 6.28
+                });
+            }
+            function draw() {
+                ctxC.clearRect(0, 0, canvasC.width, canvasC.height);
+                particles.forEach(p => {
+                    p.y += p.speed;
+                    p.x += Math.sin(p.angle) * 2;
+                    ctxC.fillStyle = p.color;
+                    ctxC.fillRect(p.x, p.y, p.size, p.size);
+                    if (p.y > canvasC.height) p.y = -20;
+                });
+                requestAnimationFrame(draw);
+            }
+            draw();
+        }
+
+        // 全局鼠标松开处理
+        window.onmouseup = () => { 
+            activeDecor = null; 
+            isHoldingWhisk = false; 
+            isDrawing = false; 
+            document.body.style.cursor = 'default'; 
+        };
+    </script>
+</body>
+</html>
